@@ -1,0 +1,124 @@
+name: topic3-stock-stream
+x-flink: &flink
+  build: ./flink
+  image: topic3-flink:1.19.2
+  environment:
+    FLINK_PROPERTIES: |
+      jobmanager.rpc.address: jobmanager
+      rest.address: jobmanager
+      rest.bind-address: 0.0.0.0
+      taskmanager.numberOfTaskSlots: 4
+      parallelism.default: 1
+      execution.checkpointing.interval: 30s
+      jobmanager.memory.process.size: 1024m
+      taskmanager.memory.process.size: 1536m
+x-app: &app
+  build: .
+  image: topic3-python:0.1
+  environment:
+    KAFKA_BOOTSTRAP: redpanda:9092
+services:
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v25.1.1
+    command:
+      - redpanda
+      - start
+      - --mode=dev-container
+      - --smp=1
+      - --kafka-addr=0.0.0.0:9092
+      - --advertise-kafka-addr=redpanda:9092
+    volumes:
+      - redpanda-data:/var/lib/redpanda/data
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster info -X brokers=localhost:9092 >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  console:
+    image: docker.redpanda.com/redpandadata/console:v2.8.4
+    environment:
+      KAFKA_BROKERS: redpanda:9092
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      redpanda:
+        condition: service_healthy
+  jobmanager:
+    <<: *flink
+    command: jobmanager
+    ports:
+      - "127.0.0.1:8081:8081"
+    depends_on:
+      redpanda:
+        condition: service_healthy
+  taskmanager:
+    <<: *flink
+    command: taskmanager
+    depends_on:
+      - jobmanager
+  init-topics:
+    image: docker.redpanda.com/redpandadata/redpanda:v25.1.1
+    profiles: ["tools"]
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        for topic in stock-prices market-news price-analytics price-sma50 news-analytics stock-seconds second-analytics second-sma50 chart-events chart-analytics; do
+          rpk topic describe "$$topic" -X brokers=redpanda:9092 >/dev/null 2>&1 || rpk topic create "$$topic" -p 1 -r 1 -X brokers=redpanda:9092
+        done
+  sql-client:
+    <<: *flink
+    profiles: ["tools"]
+    command: ["/opt/flink/bin/sql-client.sh", "-f", "/opt/flink/usrlib/pipeline.sql"]
+    volumes:
+      - ./flink/pipeline.sql:/opt/flink/usrlib/pipeline.sql:ro
+    depends_on:
+      - taskmanager
+  sql-seconds:
+    <<: *flink
+    profiles: ["tools"]
+    command: ["/opt/flink/bin/sql-client.sh", "-f", "/opt/flink/usrlib/seconds.sql"]
+    volumes:
+      - ./flink/seconds.sql:/opt/flink/usrlib/seconds.sql:ro
+    depends_on:
+      - taskmanager
+  sql-chart:
+    <<: *flink
+    profiles: ["tools"]
+    command: ["/opt/flink/bin/sql-client.sh", "-f", "/opt/flink/usrlib/chart.sql"]
+    volumes:
+      - ./flink/chart.sql:/opt/flink/usrlib/chart.sql:ro
+    depends_on:
+      - taskmanager
+  producer:
+    <<: *app
+    profiles: ["tools"]
+    environment:
+      KAFKA_BOOTSTRAP: redpanda:9092
+      APCA_API_KEY_ID: ${APCA_API_KEY_ID:-}
+      APCA_API_SECRET_KEY: ${APCA_API_SECRET_KEY:-}
+      ALPACA_FEED: ${ALPACA_FEED:-iex}
+      DEMO_SLEEP_SECONDS: ${DEMO_SLEEP_SECONDS:-0.5}
+    volumes:
+      - market-calendar:/calendar
+    entrypoint: ["python", "-m", "app.producer"]
+    command: ["live"]
+    restart: unless-stopped
+    depends_on:
+      redpanda:
+        condition: service_healthy
+  dashboard:
+    <<: *app
+    volumes:
+      - market-calendar:/calendar:ro
+    command: ["python", "-m", "streamlit", "run", "app/market.py", "--server.address=0.0.0.0", "--server.port=8501"]
+    ports:
+      - "127.0.0.1:8501:8501"
+    depends_on:
+      redpanda:
+        condition: service_healthy
+volumes:
+  market-calendar:
+  redpanda-data:

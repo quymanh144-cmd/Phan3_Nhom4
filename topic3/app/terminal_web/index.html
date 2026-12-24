@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="vi">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nebula | Cổ phiếu &amp; Tin tức</title><link rel="stylesheet" href="/terminal.css"><script defer src="/terminal.js"></script><script defer src="/chart/chart.js"></script></head>
+<body><main>
+<header><div><h1>Cổ phiếu gần thời gian thực</h1><p>Nebula · Giá và tin tức từ Alpaca</p></div><span id="status" role="status">Đang kết nối</span></header>
+<nav id="cards" aria-label="Chọn cổ phiếu"></nav>
+<section class="panel"><div class="bar"><h2 id="chart-title">Biểu đồ giá</h2><div id="periods" role="group" aria-label="Khung biểu đồ">
+<button data-period="tick">Tick</button><button data-period="1s" aria-pressed="true">1s</button>
+<button data-period="1m">1m</button><button data-period="5m">5m</button><button data-period="1d">1D</button>
+</div></div><span id="chart-time"></span>
+<p class="hint" id="candle-details"></p>
+<canvas id="chart" role="img" aria-label="Biểu đồ giá cổ phiếu theo thời gian"></canvas>
+<p class="hint">Cuộn chuột để phóng to hoặc thu nhỏ. Nhấp đúp để trở về mức mặc định và xem giá mới nhất.</p>
+<p class="hint" id="legend"><span class="up">Xanh lá · Tăng</span> &nbsp; <span class="down">Đỏ · Giảm</span> &nbsp; <span style="color:var(--cyan)">Xanh dương · Đứng giá</span> &nbsp; Chỉ hiển thị nến có giao dịch.</p></section>
+<section class="panel"><h2>Bảng giá 5 cổ phiếu</h2><div class="scroll"><table>
+<thead><tr><th scope="col">Mã</th><th scope="col">Giá (USD)</th><th scope="col">So với nến trước</th><th scope="col">SMA20</th><th scope="col">SMA50</th><th scope="col">Khối lượng nến</th><th scope="col">Giờ giá</th></tr></thead>
+<tbody id="quotes"></tbody></table></div><p class="hint">SMA20 và SMA50 tính trên 20 và 50 nến 1 giây có giao dịch. Giờ Việt Nam.</p></section>
+<div class="news-grid"><section class="panel"><div class="bar"><h2 id="news-title">Tin tức</h2><select id="filter" aria-label="Lọc theo sắc thái"><option value="">Tất cả</option><option value="positive">Tích cực</option><option value="neutral">Trung tính</option><option value="negative">Tiêu cực</option></select></div><ul id="news"></ul></section>
+<section class="panel"><h2>Cảm xúc tin tức</h2><div id="sentiment"></div><p class="hint">VADER chấm sắc thái văn bản tiếng Anh theo thang −1 đến +1.</p></section></div>
+</main></body></html>
